@@ -15,7 +15,15 @@ function pv(v) {
   return /[,"\s]/.test(s) ? q(s) : s;
 }
 function cleanName(v) { return str(v).replace(/[\r\n]+/g, ' ').trim(); }
-function bool(v, fallback = false) { return v == null ? fallback : Boolean(v); }
+function bool(v, fallback = false) {
+  if (v == null) return fallback;
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return v !== 0;
+  const s = String(v).trim().toLowerCase();
+  if (['true', '1', 'yes', 'on'].includes(s)) return true;
+  if (['false', '0', 'no', 'off', ''].includes(s)) return false;
+  return Boolean(v);
+}
 function uniqueName(preferred, used) {
   let out = preferred;
   let i = 2;
@@ -130,10 +138,13 @@ function appendReality(proxy, params) {
   return true;
 }
 function bandwidthMbps(value) {
-  const match = str(value).trim().match(/^(\d+(?:\.\d+)?)\s*(?:m|mbps)?$/i);
+  const match = str(value).trim().match(/^(\d+(?:\.\d+)?)\s*(g|gbps|m|mbps|k|kbps)?$/i);
   if (!match) return null;
-  const n = Number(match[1]);
-  return Number.isFinite(n) && n > 0 ? n : null;
+  let n = Number(match[1]);
+  const unit = (match[2] || 'mbps').toLowerCase();
+  if (unit === 'g' || unit === 'gbps') n *= 1000;
+  else if (unit === 'k' || unit === 'kbps') n /= 1000;
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 1000) / 1000 : null;
 }
 
 function convertVless(proxy, warnings) {
@@ -160,6 +171,9 @@ function convertVless(proxy, warnings) {
   addTlsProfile(proxy, params, warnings);
   addAlpn(proxy, params);
   addCommonNodeOptions(proxy, params);
+  if (proxy?.['block-quic'] == null && cleanName(proxy.flow).toLowerCase().startsWith('xtls-rprx-vision')) {
+    params.push('block-quic=true');
+  }
   params.push(`udp=${bool(proxy.udp, true)}`);
   return `${name} = VLESS,${proxy.server},${proxy.port},${q(proxy.uuid)},${params.join(',')}`;
 }

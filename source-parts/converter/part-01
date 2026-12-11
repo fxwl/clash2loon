@@ -91,10 +91,10 @@ function makeQuery(token, extra = {}) {
 function renderGeneral() {
   return [
     '[General]', 'ip-mode = v4-only', 'ipv6-vif = off', 'dns-server = system',
-    'sni-sniffing = true', 'disable-stun = true', 'dns-reject-mode = LoopbackIP',
+    'sni-sniffing = true', 'disable-stun = false', 'dns-reject-mode = LoopbackIP',
     'domain-reject-mode = DNS', 'udp-fallback-mode = REJECT',
     'allow-wifi-access = false', 'interface-mode = auto',
-    'test-timeout = 5', 'disconnect-on-policy-change = false',
+    'test-timeout = 5', 'disconnect-on-policy-change = true',
     'internet-test-url = http://www.gstatic.com/generate_204',
     'proxy-test-url = http://www.gstatic.com/generate_204',
     'skip-proxy = 192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,localhost,*.local',

@@ -6,7 +6,7 @@
   "vars": {
     "CACHE_TTL": "300",
     "RULE_CACHE_TTL": "3600",
-    "POWER_PROFILE": "battery",
+    "POWER_PROFILE": "balanced",
     "CONTROL_PLANE_POLICY": "",
     "CONTROL_PLANE_DOMAINS": ""
   }

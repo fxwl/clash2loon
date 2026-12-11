@@ -44,7 +44,8 @@ if (!out.config.startsWith('# generated\n\n[General]')) {
 }
 
 const required = [
-  ['base General', 'disable-stun = true'],
+  ['base General', 'disable-stun = false'],
+  ['base General disconnect', 'disconnect-on-policy-change = true'],
   ['dynamic proxy', 'ExampleNode = VLESS'],
   ['dynamic chain', 'ExampleChain = ExampleNode,ExampleNode,udp=true'],
   ['dynamic group', 'Main = select,ExampleNode'],

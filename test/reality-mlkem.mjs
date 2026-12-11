@@ -31,7 +31,8 @@ const proxies = [
   mk('Hybrid-Safari', 'safari', true),
   mk('Hybrid-iOS', 'ios', true),
   mk('Hybrid-Chrome147', 'chrome147', true),
-  mk('Hybrid-Unset', undefined, true)
+  mk('Hybrid-Unset', undefined, true),
+  { ...mk('Vision-Allow-QUIC', 'chrome', undefined), 'block-quic': 'false' }
 ];
 const out = convertClashToLoon({
   proxies,
@@ -59,6 +60,9 @@ for (const n of ['Legacy-Chrome','Disabled-Chrome','Disabled-String']) {
   assert.ok(!line(n).includes('tls-profile=chrome147'), n + ' must not force hybrid Chrome');
 }
 assert.ok(line('Hybrid-Chrome').includes('flow=xtls-rprx-vision'));
+assert.ok(line('Hybrid-Chrome').includes('block-quic=true'));
+assert.ok(line('Vision-Allow-QUIC').includes('block-quic=false'));
+assert.ok(!line('Vision-Allow-QUIC').includes('block-quic=true'));
 assert.ok(line('Hybrid-Chrome').includes('public-key="TEST_REALITY_PUBLIC_KEY"'));
 assert.ok(line('Hybrid-Chrome').includes('short-id=b6103e2ff7efa3'));
 assert.ok(line('Hybrid-Chrome').includes('over-tls=true'));

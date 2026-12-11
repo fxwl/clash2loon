@@ -51,6 +51,11 @@ const proxies = [
   {
     name: 'HY2 Bad Hop Interval', type: 'hysteria2', server: 'badhop.example.com',
     port: 443, ports: '10000-10050', password: 'secret', 'hop-interval': '15-30'
+  },
+  {
+    name: 'HY2 Gbps And String Bool', type: 'hysteria2', server: 'gbps.example.com',
+    port: 443, ports: '30000-35000', 'hop-interval': 30, password: 'secret',
+    down: '1 Gbps', udp: 'false'
   }
 ];
 
@@ -100,4 +105,8 @@ for (const code of [
 
 assert.ok(find('HY2 Bad Hop Interval')?.includes('server-ports="10000:10050"'));
 assert.ok(!find('HY2 Bad Hop Interval').includes('hop-interval='));
+const gbps = find('HY2 Gbps And String Bool');
+assert.ok(gbps?.includes('download-bandwidth=1000'));
+assert.ok(gbps?.includes('hop-interval=30'));
+assert.ok(gbps?.includes('udp=false'));
 console.log(JSON.stringify({ ok: true, accepted: lines.length, dropped: proxies.length - lines.length, warnings: [...new Set(model.warnings.map(item => item.code))] }, null, 2));
