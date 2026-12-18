@@ -10,7 +10,7 @@ c=replace(c,"source: provider.url, behavior: provider.behavior || 'classical', f
 const normPos=c.indexOf('export function normalizeRuleText(');
 if(normPos<0)throw Error('normalizeRuleText absent');
 c=c.slice(0,normPos)+"export function normalizeRuleText(text, behavior, addNoResolve = true) { return normalizeProviderText(text, behavior, addNoResolve); }\n";
-c=c.replaceAll('# Clash2Loon v1.5.26','# Clash2Loon v1.6.4');
+c=c.replaceAll('# Clash2Loon v1.5.26','# Clash2Loon v1.6.5');
 await writeFile('src/converter.js',c);
 let i=await readFile('src/index.js','utf8');
 i=replace(i,"import { parse } from 'yaml';","import { parse } from 'yaml';\nimport {fetchBounded,resolveProxyProviders,inlineProviderRules} from './upgrade.js';",'import');
@@ -25,8 +25,8 @@ i=replace(i,'  const source = u.searchParams.get(\'source\');\n  if (!source) re
 i=replace(i,'  const provider = {\n    url: source,\n    behavior: u.searchParams.get(\'behavior\') || \'classical\',\n    format: u.searchParams.get(\'format\') || \'\'\n  };\n\n  const result = await fetchProviderSource(providerName, provider);',"  const upstream=await fetchUpstreamClash(env);\n  const config=parse(upstream.body);\n  const provider=config?.['rule-providers']?.[providerName];\n  if(!provider)return text('Unknown provider\\n',404);\n  const result=provider.type==='inline'?{body:inlineProviderRules(provider),sourceUrl:'inline'}:await fetchProviderSource(providerName,provider);",'provider lookup');
 i=replace(i,"  if (!source) return text(`Missing source for rule provider: ${providerName}\\n`, 400);","  // Provider links are looked up by name in the trusted YAML. Legacy query inputs are ignored.",'no source required');
 i=replace(i,"      'x-clash2loon-source': result.sourceUrl","      'x-clash2loon-source': result.sourceUrl === 'inline' ? 'inline' : 'external'",'header privacy');
-i=replace(i,"  const cacheVariant = `nodes:${type}:${offset}:${limit}`;","  const cacheVariant = `nodes:v1.6.4:${type}:${offset}:${limit}`;","node cache");
-i=i.replaceAll('loon:v1.5.26:', 'loon:v1.6.4:').replaceAll('status:v1.5.26:', 'status:v1.6.4:');
+i=replace(i,"  const cacheVariant = `nodes:${type}:${offset}:${limit}`;","  const cacheVariant = `nodes:v1.6.5:${type}:${offset}:${limit}`;","node cache");
+i=i.replaceAll('loon:v1.5.26:', 'loon:v1.6.5:').replaceAll('status:v1.5.26:', 'status:v1.6.5:');
 
 i=replace(i,"      console.error(error);","      console.error(JSON.stringify({event:'request_failed',path:new URL(request.url).pathname,error:String(error?.message||error).slice(0,150)}));",'log');
 await writeFile('src/index.js',i);

@@ -309,10 +309,12 @@ function convertHysteria2(proxy, warnings) {
     warnings.push({ code: "HY2_OBFS_PASSWORD_IGNORED", node: name, detail: "obfs-password supplied without obfs=salamander; it was ignored to preserve Mihomo's disabled-obfs semantics." });
   }
 
-  // Loon HY2 compatibility: some device builds do not dial without server-ports,
-  // even for a single port. Repeating the sole port is equivalent to no hopping.
-  params.push(`server-ports=${q(hopPorts?.loonPorts || String(port))}`);
-  if (hasPorts && proxy["hop-interval"] != null) {
+  // Only emit server-ports and hop-interval for real multi-port hopping.
+  // Passing server-ports with a single port triggers periodic UDP source-port
+  // rotation in Loon even when port hopping is not configured.
+  const emitPortHop = Boolean(hopPorts?.loonPorts && hopPorts.loonPorts !== String(port));
+  if (emitPortHop) params.push(`server-ports=${q(hopPorts.loonPorts)}`);
+  if (emitPortHop && proxy["hop-interval"] != null) {
     const value = cleanName(proxy["hop-interval"]);
     const seconds = /^\d+(?:\.\d+)?\s*s?$/i.test(value) ? Number(value.replace(/\s*s$/i, "")) : NaN;
     if (Number.isFinite(seconds) && seconds > 0) params.push(`hop-interval=${seconds}`);

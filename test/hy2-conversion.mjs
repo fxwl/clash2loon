@@ -56,6 +56,14 @@ const proxies = [
     name: 'HY2 Gbps And String Bool', type: 'hysteria2', server: 'gbps.example.com',
     port: 443, ports: '30000-35000', 'hop-interval': 30, password: 'secret',
     down: '1 Gbps', udp: 'false'
+  },
+  {
+    name: 'HY2 Single Ports Spec', type: 'hysteria2', server: 'single-spec.example.com',
+    port: 443, ports: '443', 'hop-interval': 30, password: 'secret'
+  },
+  {
+    name: 'HY2 Single Range Spec', type: 'hysteria2', server: 'single-range.example.com',
+    ports: '20000-20000', 'hop-interval': 30, password: 'secret'
   }
 ];
 
@@ -70,7 +78,8 @@ const lines = model.nodes.trim().split('\n');
 const find = name => lines.find(line => line.startsWith(name + ' = '));
 const warn = code => model.warnings.find(item => item.code === code);
 assert.ok(find('HY2 Basic')?.startsWith('HY2 Basic = Hysteria2,basic.example.com,443,"simple"'));
-assert.ok(find('HY2 Basic').includes('server-ports="443"'), 'Loon HY2 single-port compatibility');
+assert.ok(!find('HY2 Basic').includes('server-ports='), 'single-port HY2 must omit server-ports');
+assert.ok(!find('HY2 Basic').includes('hop-interval='), 'single-port HY2 must omit hop-interval');
 
 const hopping = find('HY2 Only Ports');
 assert.ok(hopping?.startsWith('HY2 Only Ports = Hysteria2,hopping.example.com,20000,"secret"'));
@@ -109,4 +118,12 @@ const gbps = find('HY2 Gbps And String Bool');
 assert.ok(gbps?.includes('download-bandwidth=1000'));
 assert.ok(gbps?.includes('hop-interval=30'));
 assert.ok(gbps?.includes('udp=false'));
+const singleSpec = find('HY2 Single Ports Spec');
+assert.ok(singleSpec?.startsWith('HY2 Single Ports Spec = Hysteria2,single-spec.example.com,443,"secret"'));
+assert.ok(!singleSpec.includes('server-ports='));
+assert.ok(!singleSpec.includes('hop-interval='));
+const singleRange = find('HY2 Single Range Spec');
+assert.ok(singleRange?.startsWith('HY2 Single Range Spec = Hysteria2,single-range.example.com,20000,"secret"'));
+assert.ok(!singleRange.includes('server-ports='));
+assert.ok(!singleRange.includes('hop-interval='));
 console.log(JSON.stringify({ ok: true, accepted: lines.length, dropped: proxies.length - lines.length, warnings: [...new Set(model.warnings.map(item => item.code))] }, null, 2));
