@@ -2,12 +2,38 @@
   const remoteRules = [];
   let finalPolicy = 'DIRECT';
   const inlineRuleMap = new Map();
+  let pendingInline = null;
+  let coalescedInlineBatches = 0;
+  const MAX_INLINE_BATCH_RULES = 32;
+  const MAX_INLINE_QUERY_BYTES = 1200;
+  function flushInlineBatch() {
+    if (!pendingInline || !pendingInline.items.length) {
+      pendingInline = null;
+      return;
+    }
+    const { policy: batchPolicy, items } = pendingInline;
+    pendingInline = null;
+    if (items.length === 1) {
+      const only = items[0];
+      const url = `${baseUrl}/inline/${only.index}${makeQuery(token, { rule: only.rule })}`;
+      remoteRules.push(`${url}, policy=${batchPolicy}, tag=inline-${only.index}, enabled=true`);
+      return;
+    }
+    const firstIdx = items[0].index;
+    const lastIdx = items[items.length - 1].index;
+    const id = `${firstIdx}-${lastIdx}`;
+    const payload = items.map(it => it.rule).join('\n');
+    const url = `${baseUrl}/inline/${id}${makeQuery(token, { rules: payload })}`;
+    remoteRules.push(`${url}, policy=${batchPolicy}, tag=inline-${id}, enabled=true`);
+    coalescedInlineBatches++;
+  }
   rules.forEach((rule, index) => {
     if (typeof rule !== 'string') return;
     const parts = rule.split(',');
     const type = parts[0];
-    if (type === 'MATCH') { finalPolicy = parts[1] || finalPolicy; return; }
+    if (type === 'MATCH') { flushInlineBatch(); finalPolicy = parts[1] || finalPolicy; return; }
     if (type === 'RULE-SET') {
+      flushInlineBatch();
       const providerName = parts[1];
       const policy = parts[2];
       if (!providers[providerName]) {
@@ -32,9 +58,20 @@
       return;
     }
     inlineRuleMap.set(String(index), stripped);
-    const url = `${baseUrl}/inline/${index}${makeQuery(token, { rule: stripped })}`;
-    remoteRules.push(`${url}, policy=${policy}, tag=inline-${index}, enabled=true`);
+    if (pendingInline && pendingInline.policy !== policy) {
+      flushInlineBatch();
+    }
+    if (pendingInline) {
+      const candidatePayload = [...pendingInline.items.map(it => it.rule), stripped].join('\n');
+      const candidateQueryLen = encodeURIComponent(candidatePayload).length;
+      if (pendingInline.items.length >= MAX_INLINE_BATCH_RULES || candidateQueryLen > MAX_INLINE_QUERY_BYTES) {
+        flushInlineBatch();
+      }
+    }
+    if (!pendingInline) pendingInline = { policy, items: [] };
+    pendingInline.items.push({ index, rule: stripped });
   });
+  flushInlineBatch();
 
   for (const [providerName, provider] of Object.entries(providers)) {
     const plan = convertProviderToLoon(providerName, provider, '');
@@ -58,15 +95,27 @@
   const requestedControlPlaneDomains = Array.isArray(options.controlPlaneDomains)
     ? options.controlPlaneDomains.map(cleanName).filter(Boolean)
     : [];
+  let selfHost = '';
+  try {
+    selfHost = new URL(baseUrl).hostname.trim();
+  } catch {
+    selfHost = '';
+  }
   const controlPlaneRules = [];
   let controlPlanePolicy = '';
-  if (requestedControlPlanePolicy && requestedControlPlaneDomains.length) {
+  if (requestedControlPlanePolicy && (requestedControlPlaneDomains.length || selfHost)) {
     if (groupNames.has(requestedControlPlanePolicy)) {
       controlPlanePolicy = requestedControlPlanePolicy;
+      const seenExactDomains = new Set();
       for (const domain of [...new Set(requestedControlPlaneDomains)]) {
         const type = domain.startsWith('=') ? 'DOMAIN' : 'DOMAIN-SUFFIX';
         const value = domain.replace(/^=/, '');
-        if (value) controlPlaneRules.push(`${type},${value},${controlPlanePolicy}`);
+        if (!value) continue;
+        if (type === 'DOMAIN') seenExactDomains.add(value.toLowerCase());
+        controlPlaneRules.push(`${type},${value},${controlPlanePolicy}`);
+      }
+      if (selfHost && !seenExactDomains.has(selfHost.toLowerCase())) {
+        controlPlaneRules.push(`DOMAIN,${selfHost},${controlPlanePolicy}`);
       }
     } else {
       warnings.push({
@@ -116,6 +165,9 @@
       remoteRuleSubscriptions: remoteRules.length, warnings: warnings.length,
       controlPlanePolicy: controlPlanePolicy || null,
       controlPlaneRules: controlPlaneRules.length,
+      controlPlaneSelfHost: controlPlanePolicy && selfHost ? selfHost : null,
+      inlineRulesTotal: inlineRuleMap.size,
+      coalescedInlineBatches,
       powerProfile: power.profile,
       urlTestGroups: compact.powerTuning.length,
       powerAdjustedGroups: adjustedPowerGroups,

@@ -30,7 +30,7 @@ async function loadModel(request, env) {
   const managedPlugins = buildManagedPlugins(env);
   const merged = mergeLoonConfigs(loonBase.body, rawConverted.config, {
     pluginLines: managedPlugins.lines,
-    selfHost: url.hostname
+    selfHost: rawConverted.stats.controlPlanePolicy ? '' : url.hostname
   });
   const mergedLines = merged.config.split(/\n/);
   const mergedConfigBytes = new TextEncoder().encode(merged.config).length;

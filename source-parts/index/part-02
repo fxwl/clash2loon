@@ -113,9 +113,13 @@ async function handleInline(request, env, ctx, index) {
   const hit = await cacheGet(request, `inline:${index}`);
   if (hit) return hit;
   const u = new URL(request.url);
-  const rule = u.searchParams.get('rule');
-  if (!rule) return text(`Missing inline rule payload: ${index}\n`, 400);
-  const response = new Response(`${rule}\n`, {
+  const multi = u.searchParams.get('rules');
+  const singleList = u.searchParams.getAll('rule').filter(Boolean);
+  const payloadLines = multi
+    ? multi.split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+    : singleList.map(line => line.trim()).filter(Boolean);
+  if (!payloadLines.length) return text(`Missing inline rule payload: ${index}\n`, 400);
+  const response = new Response(`${payloadLines.join('\n')}\n`, {
     headers: {
       'content-type': 'text/plain; charset=utf-8',
       'cache-control': `private, max-age=${ttl}`

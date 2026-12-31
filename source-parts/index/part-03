@@ -24,7 +24,7 @@ export default {
       const ruleMatch = url.pathname.match(/^\/rule\/(.+)$/);
       if (ruleMatch) return handleRule(request, env, ctx, decodeURIComponent(ruleMatch[1]));
 
-      const inlineMatch = url.pathname.match(/^\/inline\/(\d+)$/);
+      const inlineMatch = url.pathname.match(/^\/inline\/(\d+(?:-\d+)?)$/);
       if (inlineMatch) return handleInline(request, env, ctx, inlineMatch[1]);
 
       return json({

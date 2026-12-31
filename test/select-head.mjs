@@ -46,7 +46,7 @@ const out = convertClashToLoon(clash, {
 });
 
 const header = out.config.split('\n').slice(0, 4);
-assert.equal(header[0], '# Clash2Loon v1.6.6');
+assert.equal(header[0], '# Clash2Loon v1.6.7');
 assert.match(header[1], /^# Generated at: \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} GMT\+8$/);
 assert.equal(header[2], '# Power profile: battery');
 
@@ -68,9 +68,10 @@ assert.ok(autoLine);
 assert.ok(autoLine.startsWith('Auto = url-test,C2L_AllNodes,'));
 assert.match(autoLine, /interval=10800/);
 
-assert.match(out.config, /\[Rule\]\nDOMAIN-SUFFIX,resources\.example\.com,Main Proxy\nDOMAIN,exact\.example\.net,Main Proxy\nFINAL,Service Proxy/);
+assert.match(out.config, /\[Rule\]\nDOMAIN-SUFFIX,resources\.example\.com,Main Proxy\nDOMAIN,exact\.example\.net,Main Proxy\nDOMAIN,example\.workers\.dev,Main Proxy\nFINAL,Service Proxy/);
 assert.equal(out.stats.controlPlanePolicy, 'Main Proxy');
-assert.equal(out.stats.controlPlaneRules, 2);
+assert.equal(out.stats.controlPlaneRules, 3);
+assert.equal(out.stats.controlPlaneSelfHost, 'example.workers.dev');
 assert.ok(out.config.includes('[Remote Proxy]'));
 assert.ok(out.config.includes('C2L_Nodes = https://example.workers.dev/nodes?token=TEST_TOKEN'));
 assert.ok(out.config.includes('[Remote Filter]'));
