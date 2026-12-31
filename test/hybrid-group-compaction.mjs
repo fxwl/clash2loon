@@ -51,10 +51,11 @@ assert.ok(out.config.includes('[Remote Filter]'));
 assert.ok(out.config.includes('[Remote Proxy]'));
 assert.ok(out.config.includes('C2L_Nodes = https://example.workers.dev/nodes?token=TEST_TOKEN'));
 
-const filterLines = out.config.split('\n').filter(line => line.startsWith('C2L_NodeSet_'));
+const filterLines = out.config.split('\n').filter(line => /^(?:C2L_AllNodes|C2L_NodeExcl_|C2L_NodeSet_)/.test(line));
 assert.equal(filterLines.length, out.stats.remoteFilters);
+assert.ok(filterLines.includes('C2L_AllNodes = NameRegex,C2L_Nodes,FilterKey=".+"'));
 for (const line of filterLines) {
-  assert.match(line, /^C2L_NodeSet_[a-f0-9]+_\d+ = NameRegex,C2L_Nodes,FilterKey="/);
+  assert.match(line, /^(?:C2L_AllNodes|C2L_NodeExcl_[a-f0-9]+|C2L_NodeSet_[a-f0-9]+_\d+) = NameRegex,C2L_Nodes,FilterKey="/);
   assert.ok(line.includes('C2L_Nodes'));
 
   assert.ok(new TextEncoder().encode(line).length < 1400);
@@ -75,7 +76,7 @@ for (const name of ['Main Select', 'Auto', 'AI']) {
   const item = diagnostic(name);
   assert.equal(item.compactionMode, 'remote-filter');
   assert.equal(item.compressedNodeMembers, 192);
-  assert.equal(item.filterRefs, 6);
+  assert.equal(item.filterRefs, 1);
   assert.ok(item.lineBytes < 512);
   assert.equal(item.missingMembers.length, 0);
 }

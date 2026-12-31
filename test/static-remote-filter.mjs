@@ -107,7 +107,8 @@ assert.equal(groupDiagnostic.compactionMode, 'remote-filter');
 assert.equal(groupDiagnostic.missingMembers.length, 0);
 assert.equal(groupDiagnostic.lineBytes, new TextEncoder().encode(groupLine).length);
 assert.equal(out.stats.maxProxyGroupLineBytes, groupDiagnostic.lineBytes);
-assert.ok(groupLine.includes('C2L_NodeSet_'));
+assert.ok(groupLine.includes('C2L_AllNodes'));
+assert.ok(out.config.includes('C2L_AllNodes = NameRegex,C2L_Nodes,FilterKey=".+"'));
 assert.match(groupLine, /interval=7200/, 'battery home-group interval should be 7200 seconds');
 assert.ok(out.stats.maxLineBytes < 2048, `Taiwan group line unexpectedly large: ${out.stats.maxLineBytes}`);
 

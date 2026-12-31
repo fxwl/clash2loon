@@ -34,12 +34,12 @@ assert.ok(!nodeLines.some(line => line.startsWith('US-B = trojan,')));
 assert.ok(nodeLines.some(line => line.startsWith('US-C = trojan,')));
 
 const manual = out.config.split('\n').find(line => line.startsWith('Manual = select,'));
-assert.ok(manual?.startsWith('Manual = select,C2L_NodeSet_'));
+assert.ok(manual?.startsWith('Manual = select,C2L_AllNodes'));
 assert.ok(!manual.includes('US-A'));
 assert.ok(!manual.includes('US-C'));
 
 const auto = out.config.split('\n').find(line => line.startsWith('Auto = url-test,'));
-assert.ok(auto?.startsWith('Auto = url-test,C2L_NodeSet_'));
+assert.ok(auto?.startsWith('Auto = url-test,C2L_AllNodes,'));
 assert.ok(!auto.includes('US-A'));
 assert.ok(!auto.includes('US-C'));
 assert.match(auto, /interval=10800/);

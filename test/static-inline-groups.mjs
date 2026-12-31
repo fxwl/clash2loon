@@ -60,7 +60,8 @@ assert.equal(diagnostic.compactionMode, 'remote-filter');
 assert.equal(diagnostic.missingMembers.length, 0);
 assert.equal(diagnostic.lineBytes, new TextEncoder().encode(groupLine).length);
 assert.ok(diagnostic.lineBytes < 1024);
-assert.ok(groupLine.includes('C2L_NodeSet_'));
+assert.ok(groupLine.includes('C2L_AllNodes'));
+assert.ok(out.config.includes('C2L_AllNodes = NameRegex,C2L_Nodes,FilterKey=".+"'));
 assert.match(groupLine, /interval=10800/);
 
 console.log(JSON.stringify({

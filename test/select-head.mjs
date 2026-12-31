@@ -46,7 +46,7 @@ const out = convertClashToLoon(clash, {
 });
 
 const header = out.config.split('\n').slice(0, 4);
-assert.equal(header[0], '# Clash2Loon v1.6.5');
+assert.equal(header[0], '# Clash2Loon v1.6.6');
 assert.match(header[1], /^# Generated at: \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} GMT\+8$/);
 assert.equal(header[2], '# Power profile: battery');
 
@@ -58,14 +58,14 @@ assert.ok(!serviceLine.includes(otherA));
 assert.ok(!serviceLine.includes(otherB));
 
 const mainLine = out.config.split('\n').find(line => line.startsWith('Main Proxy = '));
-assert.ok(mainLine?.startsWith('Main Proxy = select,Auto,C2L_NodeSet_'));
+assert.ok(mainLine?.startsWith('Main Proxy = select,Auto,C2L_AllNodes'));
 assert.ok(!mainLine.includes(preferred));
 assert.ok(!mainLine.includes(otherA));
 assert.ok(!mainLine.includes(otherB));
 
 const autoLine = out.config.split('\n').find(line => line.startsWith('Auto = url-test,'));
 assert.ok(autoLine);
-assert.ok(autoLine.startsWith('Auto = url-test,C2L_NodeSet_'));
+assert.ok(autoLine.startsWith('Auto = url-test,C2L_AllNodes,'));
 assert.match(autoLine, /interval=10800/);
 
 assert.match(out.config, /\[Rule\]\nDOMAIN-SUFFIX,resources\.example\.com,Main Proxy\nDOMAIN,exact\.example\.net,Main Proxy\nFINAL,Service Proxy/);

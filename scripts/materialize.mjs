@@ -5,7 +5,7 @@ function replaceRequired(source, from, to, label) {
   if (!source.includes(from)) {
     throw new Error(`Materialize patch target missing: ${label}`);
   }
-  return source.replace(from, to);
+  return source.replace(from, () => to);
 }
 
 function patchConverterForLoon(source) {
@@ -56,15 +56,25 @@ function patchConverterForLoon(source) {
   source = replaceRequired(
     source,
     "function createCompactGroups(groups, regularNodeNames, chainNames, sourceAlias, warnings, powerProfile = 'balanced') {",
-    "function createCompactGroups(groups, regularNodeNames, chainNames, sourceAlias, warnings, powerProfile = 'balanced', enableGroupCompaction = true) {",
+    "function createCompactGroups(groups, regularNodeNames, chainNames, sourceAlias, warnings, powerProfile = 'balanced', enableGroupCompaction = true, allSourceNodeNames = regularNodeNames) {",
     'group compaction feature switch'
   );
 
   source = replaceRequired(
     source,
     "  const regularNodes = new Set(regularNodeNames);\n  const chains = new Set(chainNames);",
-    "  const regularNodes = new Set(regularNodeNames);\n  const regularNodeOrder = new Map(regularNodeNames.map((nodeName, index) => [nodeName, index]));\n  const chains = new Set(chainNames);",
+    "  const regularNodes = new Set(regularNodeNames);\n  const regularNodeOrder = new Map(regularNodeNames.map((nodeName, index) => [nodeName, index]));\n  const sourceNodeList = Array.isArray(allSourceNodeNames) && allSourceNodeNames.length ? allSourceNodeNames : regularNodeNames;\n  const chains = new Set(chainNames);",
     'regular node order map'
+  );
+
+  // Full-set and small-complement order-safe runs use dynamic NameRegex
+  // filters (C2L_AllNodes or negative-lookahead C2L_NodeExcl_*) so newly
+  // added upstream nodes appear on /nodes refresh without re-downloading /loon.
+  source = replaceRequired(
+    source,
+    "  function filtersFor(nodeMembers) {\n    if (!nodeMembers.length) return [];",
+    "  function filtersFor(nodeMembers, allowDynamic = false) {\n    if (!nodeMembers.length) return [];\n    if (allowDynamic && nodeMembers.length >= 2 && sourceNodeList.length >= 2) {\n      const memberSet = new Set(nodeMembers);\n      const excluded = sourceNodeList.filter(nodeName => !memberSet.has(nodeName));\n      if (excluded.length === 0) {\n        const allKey = '__ALL__';\n        if (filterCache.has(allKey)) return filterCache.get(allKey);\n        const filterName = 'C2L_AllNodes';\n        filterLines.push(`${filterName} = NameRegex,${sourceAlias},FilterKey=\".+\"`);\n        filterCache.set(allKey, [filterName]);\n        return [filterName];\n      }\n      if (excluded.length <= 16 && nodeMembers.length >= Math.max(8, excluded.length * 3)) {\n        const exclRegex = `^(?!(?:${excluded.map(regexEscape).join('|')})$).+$`;\n        if (new TextEncoder().encode(exclRegex).length <= 1200) {\n          const exclKey = '__EXCL__:' + excluded.join('\\u001f');\n          if (filterCache.has(exclKey)) return filterCache.get(exclKey);\n          const hash = fnv1a(exclKey);\n          const filterName = `C2L_NodeExcl_${hash}`;\n          filterLines.push(`${filterName} = NameRegex,${sourceAlias},FilterKey=${qRegex(exclRegex)}`);\n          filterCache.set(exclKey, [filterName]);\n          return [filterName];\n        }\n      }\n    }",
+    'dynamic full-set and complement-exclusion remote filters'
   );
 
   // v1.5.26 hybrid compaction keeps small groups inline and compacts only
@@ -84,7 +94,7 @@ function patchConverterForLoon(source) {
   source = replaceRequired(
     source,
     "    const nodeMembers = raw.filter(m => regularNodes.has(m));\n    const nodeSet = new Set(nodeMembers);\n    const filterNames = filtersFor(nodeMembers);\n    compressedNodeReferences += nodeMembers.length;\n\n    const members = [];\n    let insertedFilters = false;\n    for (const member of raw) {\n      if (nodeSet.has(member)) {\n        if (!insertedFilters) {\n          members.push(...filterNames);\n          insertedFilters = true;\n        }\n        continue;\n      }\n      members.push(member);\n    }\n    if (!insertedFilters && filterNames.length) members.push(...filterNames);",
-    "    const nodeMembers = raw.filter(m => regularNodes.has(m));\n    const validMembers = raw.filter(m =>\n      regularNodes.has(m) || BUILTIN_POLICIES.has(m) || groupNames.has(m) || chains.has(m)\n    );\n    const missingMembers = raw.filter(m =>\n      !regularNodes.has(m) && !BUILTIN_POLICIES.has(m) && !groupNames.has(m) && !chains.has(m)\n    );\n    let compressedNodeMembers = 0;\n    let filterRefs = 0;\n    let exactFilterFallback = false;\n    const members = [];\n    let pendingNodes = [];\n    const flushPendingNodes = () => {\n      if (!pendingNodes.length) return;\n      let previousIndex = -1;\n      const orderSafe = pendingNodes.every(nodeName => {\n        const index = regularNodeOrder.get(nodeName);\n        if (index == null || index <= previousIndex) return false;\n        previousIndex = index;\n        return true;\n      });\n      let refs = [];\n      if (enableGroupCompaction && orderSafe) {\n        refs = filtersFor(pendingNodes);\n      } else {\n        exactFilterFallback = true;\n        for (const nodeName of pendingNodes) refs.push(...filtersFor([nodeName]));\n      }\n      members.push(...refs);\n      compressedNodeMembers += pendingNodes.length;\n      filterRefs += refs.length;\n      pendingNodes = [];\n    };\n    for (const member of validMembers) {\n      if (regularNodes.has(member)) {\n        pendingNodes.push(member);\n        continue;\n      }\n      flushPendingNodes();\n      members.push(member);\n    }\n    flushPendingNodes();\n    compressedNodeReferences += compressedNodeMembers;",
+    "    const nodeMembers = raw.filter(m => regularNodes.has(m));\n    const validMembers = raw.filter(m =>\n      regularNodes.has(m) || BUILTIN_POLICIES.has(m) || groupNames.has(m) || chains.has(m)\n    );\n    const missingMembers = raw.filter(m =>\n      !regularNodes.has(m) && !BUILTIN_POLICIES.has(m) && !groupNames.has(m) && !chains.has(m)\n    );\n    let compressedNodeMembers = 0;\n    let filterRefs = 0;\n    let exactFilterFallback = false;\n    const members = [];\n    let pendingNodes = [];\n    const flushPendingNodes = () => {\n      if (!pendingNodes.length) return;\n      let previousIndex = -1;\n      const orderSafe = pendingNodes.every(nodeName => {\n        const index = regularNodeOrder.get(nodeName);\n        if (index == null || index <= previousIndex) return false;\n        previousIndex = index;\n        return true;\n      });\n      let refs = [];\n      if (enableGroupCompaction && orderSafe) {\n        refs = filtersFor(pendingNodes, true);\n      } else {\n        exactFilterFallback = true;\n        for (const nodeName of pendingNodes) refs.push(...filtersFor([nodeName]));\n      }\n      members.push(...refs);\n      compressedNodeMembers += pendingNodes.length;\n      filterRefs += refs.length;\n      pendingNodes = [];\n    };\n    for (const member of validMembers) {\n      if (regularNodes.has(member)) {\n        pendingNodes.push(member);\n        continue;\n      }\n      flushPendingNodes();\n      members.push(member);\n    }\n    flushPendingNodes();\n    compressedNodeReferences += compressedNodeMembers;",
     'remote-filter membership for every subscription node'
   );
 
@@ -98,7 +108,7 @@ function patchConverterForLoon(source) {
   source = replaceRequired(
     source,
     "    warnings,\n    power.profile\n  );",
-    "    warnings,\n    power.profile,\n    options.groupCompaction !== false\n  );",
+    "    warnings,\n    power.profile,\n    options.groupCompaction !== false,\n    nodeEntries.map(entry => entry.name)\n  );",
     'group compaction option'
   );
 
